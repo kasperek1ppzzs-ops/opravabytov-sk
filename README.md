@@ -41,7 +41,7 @@ Web je navrhnutý ako moderná, ultra-rýchla statická aplikácia bez potreby p
 
 ## 🌐 Zachovanie SEO histórie (presmerovania starých adries)
 
-Doména `opravabytov.sk` v minulosti obsahovala web stavebnej firmy. Web teraz beží na **GitHub Pages**, ktoré súbor `_redirects` ignoruje (ten funguje len na Cloudflare Pages). Hlavné staré adresy preto presmerúvajú malé HTML stránky (okamžitý `meta refresh` + `canonical`, Google ich berie ako trvalé presmerovanie):
+Doména `opravabytov.sk` v minulosti obsahovala web stavebnej firmy. Produkčný web beží na **Websupporte (Apache)**. Serverové presmerovania zabezpečuje verzovaný súbor `.htaccess`, vrátane `/pages` a `/pages/` na `https://opravabytov.sk/`. Súbor `_redirects` je určený pre Cloudflare Pages. HTML presmerovania zostávajú ako záloha pre hosting bez Apache:
 
 | Pôvodná historická URL | Presmerovanie | Súbor |
 |-------------------------|---------------|-------|
@@ -51,6 +51,19 @@ Doména `opravabytov.sk` v minulosti obsahovala web stavebnej firmy. Web teraz b
 | `/pages/contact` | `/#kontakt` (otvorí kontaktný formulár) | `pages/contact.html` |
 
 Staré adresy bez obsahovej náhrady (napr. `/pages/hodinovy-majster`) zámerne vracajú 404 – presmerovanie nesúvisiacej stránky na úvod by Google vyhodnotil ako „soft 404“. Ak sa web presunie na Cloudflare Pages, `_redirects` sa uplatní automaticky.
+
+## Nasadzovanie na Websupport
+
+Produkčný adresár je `/opravabytov.sk/web`. Web sa nahráva ručne cez WebFTP/FTP; existujúci workflow `deploy.yml` nasadzuje iba na GitHub Pages.
+
+Workflow **Package for Websupport** (`.github/workflows/websupport-package.yml`) po každom pushi do `main` alebo ručnom spustení vytvorí overený balík `websupport.zip`. Obsahuje verejné súbory webu aj explicitne zahrnutý `.htaccess`; nezahŕňa Git metadáta ani workflow súbory. Kontrola musí potvrdiť zhodu `.htaccess` s repozitárom aj prítomnosť opravy `/pages`, inak balík nebude publikovaný.
+
+1. V GitHub **Actions → Package for Websupport** otvor úspešný beh požadovaného commitu.
+2. Stiahni artifact **websupport-package**. Z rozbaleného artifactu získaj vnútorný súbor `websupport.zip`.
+3. Zálohuj aktuálny web a na Websupporte rozbaľ obsah `websupport.zip` priamo do `/opravabytov.sk/web`, s prepísaním existujúcich súborov vrátane `.htaccess`. Pri lokálnom rozbalení a FTP prenose vyber aj skryté súbory. Samotné nahratie ZIP bez rozbalenia web neaktualizuje.
+4. Over, že `https://www.opravabytov.sk/pages` aj `https://opravabytov.sk/pages/` vracajú 301 na `https://opravabytov.sk/` a úvodná stránka aj články vracajú 200.
+
+Balík sa pripravuje automaticky, ale tento workflow sa neprihlasuje na Websupport ani tam nič nenahráva. Artifact sa uchováva 30 dní; neskôr ho možno znovu vytvoriť spustením workflow. Pri zmene konfigurácie na hostingu aktualizuj aj `.htaccess` v repozitári pred ďalším nasadením.
 
 ## ⚙️ Ako prepojiť doménu na Cloudflare Pages (Krok za krokom)
 
