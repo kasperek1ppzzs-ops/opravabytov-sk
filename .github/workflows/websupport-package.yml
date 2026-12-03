@@ -1,0 +1,47 @@
+name: Package for Websupport
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Package website including Apache configuration
+        shell: bash
+        run: |
+          git archive --format=zip --output=websupport.zip HEAD \
+            .htaccess '*.html' assets blogs pages favicon.ico \
+            llms.txt manifest.json robots.txt sitemap.xml
+
+      - name: Verify deployment package
+        shell: python
+        run: |
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          with ZipFile("websupport.zip") as archive:
+              names = set(archive.namelist())
+              required = {".htaccess", "index.html", "404.html", "robots.txt", "sitemap.xml"}
+              assert required <= names, f"Missing required files: {required - names}"
+              assert archive.read(".htaccess") == Path(".htaccess").read_bytes(), "Apache configuration differs"
+              assert b"RewriteRule ^pages/?$ https://opravabytov.sk/ [R=301,L]" in archive.read(".htaccess"), "Missing /pages redirect"
+              assert not any(name.startswith((".git/", ".github/")) for name in names), "Repository metadata included"
+              assert archive.testzip() is None, "Corrupt ZIP archive"
+              print(f"Verified {len(names)} archive entries, including .htaccess")
+
+      - name: Upload Websupport package
+        uses: actions/upload-artifact@v4
+        with:
+          name: websupport-package
+          path: websupport.zip
+          if-no-files-found: error
+          retention-days: 30
