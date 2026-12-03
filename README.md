@@ -59,9 +59,11 @@ Workflow **Deploy to Websupport** (`.github/workflows/websupport-package.yml`) p
 ### Jednorazové zapojenie
 
 1. V **Settings → Secrets and variables → Actions** pridaj repository secret `WEBSUPPORT_SFTP_PASSWORD`: heslo existujúceho účtu `codex.opravabytov.sk.opravabytov.sk`. Heslo nepatrí do súborov repozitára ani do logov.
-2. Over, že GEO/IP ochrana SFTP účtu povoľuje GitHub runner. Pri príprave účtu boli povolené iba Slovensko a Česko. Prípadné rozšírenie ochrany vyžaduje súhlas vlastníka; workflow ochrany nemení.
+2. Over, že GEO/IP ochrana SFTP účtu povoľuje GitHub runner. Po schválení vlastníkom sú povolené Slovensko, Česko a USA; prvý úspešný GitHub runner bežal v regióne `centralus`. GEO ochrana zostáva zapnutá. Prípadné ďalšie rozšírenie ochrany vyžaduje súhlas vlastníka; workflow ochrany nemení.
 3. Serverový verejný SSH kľúč je pripnutý v `.github/websupport_known_hosts` (získaný zo servera 3. 12. 2026). Zmena kľúča zastaví prihlásenie; nový kľúč najprv over u poskytovateľa.
 4. Nastav repository variable `WEBSUPPORT_DEPLOY_ENABLED=true`, spusti workflow a over úspech jobu `deploy`. Kým variable chýba, vytvorí sa iba balík a produkčné nasadenie sa preskočí.
+
+Nasadzovanie bolo aktivované 3. 12. 2026. Prvý úspešný produkčný prenos: [beh #7, pokus 2](https://github.com/kasperek1ppzzs-ops/opravabytov-sk/actions/runs/47096767028), 22 súborov overených spätným čítaním a úspešné HTTP kontroly. Záloha tohto prenosu: `/opravabytov.sk/deploy-backups/47096767028-2.zip`.
 
 ### Priebeh a návrat
 
