@@ -52,18 +52,26 @@ Doména `opravabytov.sk` v minulosti obsahovala web stavebnej firmy. Produkčný
 
 Staré adresy bez obsahovej náhrady (napr. `/pages/hodinovy-majster`) zámerne vracajú 404 – presmerovanie nesúvisiacej stránky na úvod by Google vyhodnotil ako „soft 404“. Ak sa web presunie na Cloudflare Pages, `_redirects` sa uplatní automaticky.
 
-## Nasadzovanie na Websupport
+## Automatické nasadzovanie na Websupport
 
-Produkčný adresár je `/opravabytov.sk/web`. Web sa nahráva ručne cez WebFTP/FTP; existujúci workflow `deploy.yml` nasadzuje iba na GitHub Pages.
+Workflow **Deploy to Websupport** (`.github/workflows/websupport-package.yml`) po pushi do `main` vytvorí a overí balík vrátane `.htaccess`. Ak je repository variable `WEBSUPPORT_DEPLOY_ENABLED` nastavená na `true`, nahrá ho cez SFTP na `opravabytov.sk:22` do `/opravabytov.sk/web`. Workflow možno spustiť aj ručne z vetvy `main`. Pôvodný `deploy.yml` je samostatný GitHub Pages workflow, nie produkčné nasadzovanie na Websupport.
 
-Workflow **Package for Websupport** (`.github/workflows/websupport-package.yml`) po každom pushi do `main` alebo ručnom spustení vytvorí overený balík `websupport.zip`. Obsahuje verejné súbory webu aj explicitne zahrnutý `.htaccess`; nezahŕňa Git metadáta ani workflow súbory. Kontrola musí potvrdiť zhodu `.htaccess` s repozitárom aj prítomnosť opravy `/pages`, inak balík nebude publikovaný.
+### Jednorazové zapojenie
 
-1. V GitHub **Actions → Package for Websupport** otvor úspešný beh požadovaného commitu.
-2. Stiahni artifact **websupport-package**. Z rozbaleného artifactu získaj vnútorný súbor `websupport.zip`.
-3. Zálohuj aktuálny web a na Websupporte rozbaľ obsah `websupport.zip` priamo do `/opravabytov.sk/web`, s prepísaním existujúcich súborov vrátane `.htaccess`. Pri lokálnom rozbalení a FTP prenose vyber aj skryté súbory. Samotné nahratie ZIP bez rozbalenia web neaktualizuje.
-4. Over, že `https://www.opravabytov.sk/pages` aj `https://opravabytov.sk/pages/` vracajú 301 na `https://opravabytov.sk/` a úvodná stránka aj články vracajú 200.
+1. V **Settings → Secrets and variables → Actions** pridaj repository secret `WEBSUPPORT_SFTP_PASSWORD`: heslo existujúceho účtu `codex.opravabytov.sk.opravabytov.sk`. Heslo nepatrí do súborov repozitára ani do logov.
+2. Over, že GEO/IP ochrana SFTP účtu povoľuje GitHub runner. Pri príprave účtu boli povolené iba Slovensko a Česko. Prípadné rozšírenie ochrany vyžaduje súhlas vlastníka; workflow ochrany nemení.
+3. Serverový verejný SSH kľúč je pripnutý v `.github/websupport_known_hosts` (získaný zo servera 3. 12. 2026). Zmena kľúča zastaví prihlásenie; nový kľúč najprv over u poskytovateľa.
+4. Nastav repository variable `WEBSUPPORT_DEPLOY_ENABLED=true`, spusti workflow a over úspech jobu `deploy`. Kým variable chýba, vytvorí sa iba balík a produkčné nasadenie sa preskočí.
 
-Balík sa pripravuje automaticky, ale tento workflow sa neprihlasuje na Websupport ani tam nič nenahráva. Artifact sa uchováva 30 dní; neskôr ho možno znovu vytvoriť spustením workflow. Pri zmene konfigurácie na hostingu aktualizuj aj `.htaccess` v repozitári pred ďalším nasadením.
+### Priebeh a návrat
+
+Nasadenia sa neprekrývajú. Skript overí cieľový adresár a vytvorí ZIP zálohu menených súborov mimo verejného webu v `/opravabytov.sk/deploy-backups/<run-id>-<attempt>.zip`. Prenesie aj `.htaccess`, spätným čítaním overí súbory a skontroluje HTTP 200 na úvode a dvoch článkoch aj presmerovanie 301 pre `/pages` a `/pages/` s www aj bez www.
+
+Pri chybe prenosu alebo HTTP kontroly sa pokúsi automaticky obnoviť súbory zmenené týmto behom. Pri strate SFTP spojenia môže byť potrebná ručná obnova zo zálohy: existujúce súbory sú v ZIP, zoznam nových súborov obsahuje `NEW_FILES.txt`. Záloha neobsahuje nezmenené ani nesúvisiace súbory. Skript neodstraňuje staré súbory mimo balíka. Prenos nie je atómová výmena celého webu; počas krátkeho nahrávania môžu byť dostupné rôzne verzie súborov. Zálohy sa automaticky nemažú.
+
+Pre núdzové zastavenie nastav `WEBSUPPORT_DEPLOY_ENABLED=false`. Zastaví to ďalšie nasadenia; už bežiaci prenos tým neprerušíš. Na návrat k predchádzajúcej verzii preferuj revert príslušnej obsahovej zmeny v `main` a nové nasadenie. Workflow ručne nespúšťaj nad starým commitom mimo `main`.
+
+Artifact `websupport-package` ostáva dostupný 30 dní ako ručná záloha postupu. Obsahuje vnútorný `websupport.zip`; pri ručnom nahrávaní ho rozbaľ priamo do `/opravabytov.sk/web` vrátane skrytého `.htaccess`. Samotné nahratie ZIP bez rozbalenia web neaktualizuje.
 
 ## ⚙️ Ako prepojiť doménu na Cloudflare Pages (Krok za krokom)
 
