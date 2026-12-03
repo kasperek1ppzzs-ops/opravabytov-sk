@@ -3,6 +3,7 @@
 import io
 import os
 import posixpath
+import re
 import stat
 import sys
 from pathlib import PurePosixPath
@@ -13,6 +14,9 @@ from zipfile import ZipFile, ZIP_DEFLATED
 HOST = "opravabytov.sk"
 ROOT = "/opravabytov.sk/web"
 BACKUPS = "/opravabytov.sk/deploy-backups"
+BACKUPS_TO_KEEP = 10
+BACKUP_NAME = re.compile(r"[0-9]+-[0-9]+\.zip", re.ASCII)
+RECOVERY_MARKER = BACKUPS + "/.last-successful-backup"
 REDIRECT = b"RewriteRule ^pages/?$ https://opravabytov.sk/ [R=301,L]"
 
 
@@ -79,6 +83,62 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def cleanup_backups(sftp, successful_backup=None):
+    """Prune only owned ZIPs after HTTP success, protecting the last recovery point."""
+    try:
+        try:
+            mode = sftp.lstat(BACKUPS).st_mode
+        except FileNotFoundError:
+            print("Backup retention: no backup directory yet.")
+            return
+        if not stat.S_ISDIR(mode) or sftp.normalize(BACKUPS) != BACKUPS:
+            raise ValueError("Unsafe backup directory")
+        marker = read_existing(sftp, RECOVERY_MARKER)
+        if successful_backup is not None:
+            if not BACKUP_NAME.fullmatch(successful_backup):
+                raise ValueError("Invalid backup name")
+            # Update the marker only after a successful deployment and HTTP check.
+            write_file(sftp, RECOVERY_MARKER, successful_backup.encode("ascii"))
+            marker = successful_backup.encode("ascii")
+        protected = marker.decode("ascii") if marker is not None else None
+        if protected is not None and not BACKUP_NAME.fullmatch(protected):
+            raise ValueError("Invalid recovery marker")
+        entries = [entry for entry in sftp.listdir_attr(BACKUPS)
+                   if BACKUP_NAME.fullmatch(entry.filename) and stat.S_ISREG(entry.st_mode)]
+        by_name = {entry.filename: entry for entry in entries}
+        if protected is not None and protected not in by_name:
+            raise ValueError("Recovery backup missing")
+        if len(entries) <= BACKUPS_TO_KEEP:
+            print(f"Backup retention: {len(entries)} managed ZIPs; limit {BACKUPS_TO_KEEP}; nothing removed.")
+            return
+        if protected is None:
+            # Legacy backups have no success marker; don't guess which restores the site.
+            print("::warning::Backup cleanup skipped: no confirmed recovery marker yet.")
+            return
+        newest = sorted(entries, key=lambda e: (e.st_mtime, e.filename), reverse=True)
+        keep = {protected}
+        for entry in newest:
+            if len(keep) == BACKUPS_TO_KEEP:
+                break
+            keep.add(entry.filename)
+        removed = 0
+        for entry in reversed(newest):
+            if entry.filename in keep:
+                continue
+            path = BACKUPS + "/" + entry.filename
+            current = sftp.lstat(path)
+            if (not stat.S_ISREG(current.st_mode)
+                    or current.st_size != entry.st_size or current.st_mtime != entry.st_mtime):
+                raise ValueError("Backup changed during cleanup")
+            sftp.remove(path)
+            removed += 1
+            print("Removed expired deployment backup: " + entry.filename)
+        print(f"Backup retention: removed {removed}; kept {len(keep)} including the latest successful recovery backup.")
+    except Exception:
+        # A retention failure must not roll back an otherwise successful deployment.
+        print("::warning::Backup cleanup incomplete or skipped; review backup storage. Website deployment remains successful.")
+
+
 def smoke_test():
     opener = build_opener(NoRedirect())
     cases = [("https://opravabytov.sk" + p, 200, None) for p in
@@ -121,6 +181,7 @@ def deploy(sftp, files, release, verify=smoke_test):
     if not changed:
         verify()
         print("Website already matches; HTTP checks passed.")
+        cleanup_backups(sftp)
         return
     backup = io.BytesIO()
     with ZipFile(backup, "w", ZIP_DEFLATED) as archive:
@@ -161,6 +222,7 @@ def deploy(sftp, files, release, verify=smoke_test):
         print("Rollback completed.")
         raise RuntimeError("Deployment failed; changed files restored from backup") from None
     print(f"Deployed and verified {len(changed)} files; HTTP checks passed.")
+    cleanup_backups(sftp, release + ".zip")
 
 
 def main():
