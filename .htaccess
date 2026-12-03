@@ -1,0 +1,8 @@
+DirectoryIndex index.html
+ErrorDocument 404 /404.html
+RewriteEngine On
+RewriteRule ^pages/?$ https://opravabytov.sk/ [R=301,L]
+RewriteRule ^pages/rekonstrukcie/?$ / [R=301,L]
+RewriteRule ^pages/galeria/?$ /#porovnanie [R=301,L,NE]
+RewriteRule ^pages/contact/?$ /#kontakt [R=301,L,NE]
+RewriteRule ^blogs/news/oplati-sa-velka-rekonstrukcia-bytu/?$ / [R=301,L]
