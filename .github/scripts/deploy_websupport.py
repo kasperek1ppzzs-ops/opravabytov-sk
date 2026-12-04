@@ -146,6 +146,12 @@ def smoke_test():
     cases += [(f"https://{host}{path}", 301, "https://opravabytov.sk/")
               for host in ("opravabytov.sk", "www.opravabytov.sk")
               for path in ("/pages", "/pages/")]
+    cases += [(origin + path, 301, "https://opravabytov.sk" + path)
+              for origin in ("http://opravabytov.sk", "http://www.opravabytov.sk",
+                             "https://www.opravabytov.sk")
+              for path in ("/", "/rekonstrukcia-bytoveho-jadra.html",
+                           "/rekonstrukcia-kupelne.html", "/robots.txt",
+                           "/rekonstrukcia-kupelne.html?utm_source=redirect-check&test=1")]
     for url, expected, location in cases:
         try:
             response = opener.open(Request(url, headers={"User-Agent": "Websupport-deployment-check"}), timeout=20)
