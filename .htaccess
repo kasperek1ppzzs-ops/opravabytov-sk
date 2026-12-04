@@ -6,3 +6,8 @@ RewriteRule ^pages/rekonstrukcie/?$ / [R=301,L]
 RewriteRule ^pages/galeria/?$ /#porovnanie [R=301,L,NE]
 RewriteRule ^pages/contact/?$ /#kontakt [R=301,L,NE]
 RewriteRule ^blogs/news/oplati-sa-velka-rekonstrukcia-bytu/?$ / [R=301,L]
+
+# Websupport forwards the original scheme from its TLS proxy.
+RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC,OR]
+RewriteCond %{HTTP_HOST} ^www\.opravabytov\.sk$ [NC]
+RewriteRule ^ https://opravabytov.sk%{REQUEST_URI} [R=301,L,NE]
