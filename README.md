@@ -43,6 +43,8 @@ Web je navrhnutý ako moderná, ultra-rýchla statická aplikácia bez potreby p
 
 Doména `opravabytov.sk` v minulosti obsahovala web stavebnej firmy. Produkčný web beží na **Websupporte (Apache)**. Serverové presmerovania zabezpečuje verzovaný súbor `.htaccess`, vrátane `/pages` a `/pages/` na `https://opravabytov.sk/`. Súbor `_redirects` je určený pre Cloudflare Pages. HTML presmerovania zostávajú ako záloha pre hosting bez Apache:
 
+HTTP aj `www` varianty sa cez `.htaccess` trvalo presmerujú (301) na `https://opravabytov.sk` so zachovaním cesty a parametrov URL. Detekcia HTTPS používa hlavičku `X-Forwarded-Proto` podľa konfigurácie proxy Websupportu. Kontrola po nasadení overuje všetky tri nekanonické kombinácie protokolu/domény, zachovanie parametrov aj dostupnosť hlavných HTTPS stránok bez slučky.
+
 | Pôvodná historická URL | Presmerovanie | Súbor |
 |-------------------------|---------------|-------|
 | `/pages/rekonstrukcie`  | `/` | `pages/rekonstrukcie.html` |
